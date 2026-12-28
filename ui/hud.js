@@ -21,7 +21,7 @@ const current=k=>groups(k).find(g=>g.name===modelGroup)||groups(k)[0];
 const rowsFor=k=>QuotaView.rows(current(k)?.samples||[]);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const rail=()=>innerWidth<180||innerHeight<=90;
-let drag=null,lastRail;
+let drag=null,lastRail,menu;
 function quotaBadge(q,r){
   const dash=2*Math.PI*r;
   return `<circle cx="31" cy="31" r="${r}" class="ring-base"></circle>${q.fill>0?`<circle cx="31" cy="31" r="${r}" class="${q.tone}" stroke-dasharray="${dash*q.fill/100} ${dash}"></circle>`:""}`;
@@ -139,6 +139,43 @@ function fail(){
   lastRail=undefined;
   hud.innerHTML=`<button class="ghost retry" data-key="sync">读取失败，点此重试</button>`;
 }
+function closeMenu(){
+  menu?.remove();
+  menu=null;
+}
+async function chooseMenu(action){
+  closeMenu();
+  try{
+    if(action==="float"||action==="hidden")await invoke("display_hud",{mode:action});
+    else if(action==="open")await invoke("open_main",{settings:true});
+    else await invoke("set_rail_edge",{edge:action});
+  }catch{fail()}
+}
+hud.addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  closeMenu();
+  menu=document.createElement("div");
+  menu.className="context-menu";
+  menu.innerHTML=[
+    ["float","置顶悬浮窗"],["left","左侧栏"],["right","右侧栏"],["top","顶部栏"],["bottom","底部栏"],
+    ["hidden","隐藏头像栏"],["open","数据设置"]
+  ].map(([key,label])=>`<button type="button" data-menu="${key}">${label}</button>`).join("");
+  document.body.append(menu);
+  const box=menu.getBoundingClientRect();
+  menu.style.left=Math.max(4,Math.min(innerWidth-box.width-4,e.clientX))+"px";
+  menu.style.top=Math.max(4,Math.min(innerHeight-box.height-4,e.clientY))+"px";
+  menu.querySelector("button")?.focus();
+});
+document.addEventListener("click",e=>{
+  const button=e.target.closest("[data-menu]");
+  if(button)chooseMenu(button.dataset.menu);
+  else if(menu&&!e.target.closest(".context-menu"))closeMenu();
+});
+window.addEventListener("blur",()=>{
+  closeMenu();
+  if(!rail()&&!document.hidden)invoke("display_hud",{mode:"rail"}).catch(()=>{});
+});
+
 hud.addEventListener("click",async e=>{
   const k=e.target.closest("button")?.dataset.key;
   if(!k||rail())return;

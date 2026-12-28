@@ -16,7 +16,8 @@ pub enum Mode {
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Debug, Copy, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-enum Edge {
+#[serde(rename_all = "lowercase")]
+pub enum Edge {
     Left,
     #[default]
     Right,
@@ -71,11 +72,7 @@ pub fn size(app: &AppHandle) -> RailSize {
 pub fn set_size(app: AppHandle, size: RailSize) -> Result<(), String> {
     let mut p = *app.state::<Hud>().placement.lock().unwrap();
     p.size = size;
-    if p.mode == Mode::Rail {
-        apply(&app, p)?;
-    } else {
-        persist(&app, p)?;
-    }
+    apply(&app, p)?;
     let _ = app.emit("rail-size", size);
     Ok(())
 }
@@ -145,7 +142,7 @@ fn placement(
     let (w, h, gap) = match (p.mode, horizontal) {
         (Mode::Rail, true) => (length, 84., 0.),
         (Mode::Rail, false) => (78., length, 0.),
-        _ => (352., 500., 12.),
+        _ => (352. * p.size.scale(), 500. * p.size.scale(), 12.),
     };
     let scale = if p.mode == Mode::Rail {
         scale * p.size.scale()
@@ -222,6 +219,21 @@ pub fn drag_rail(
 pub fn display_hud(app: AppHandle, mode: Mode) -> Result<(), String> {
     let mut p = *app.state::<Hud>().placement.lock().unwrap();
     p.mode = mode;
+    apply(&app, p)?;
+    if mode == Mode::Float && !std::env::args().any(|s| s == "--smoke-test") {
+        app.get_webview_window("hud")
+            .ok_or("无法找到悬浮窗")?
+            .set_focus()
+            .map_err(|_| "无法聚焦悬浮窗")?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_rail_edge(app: AppHandle, edge: Edge) -> Result<(), String> {
+    let mut p = *app.state::<Hud>().placement.lock().unwrap();
+    p.mode = Mode::Rail;
+    p.edge = edge;
     apply(&app, p)
 }
 fn apply(app: &AppHandle, p: Placement) -> Result<(), String> {
@@ -443,7 +455,7 @@ mod tests {
                     1.
                 )
                 .0,
-                PhysicalSize::new(352, 500)
+                PhysicalSize::new(264, 375)
             );
         }
     }

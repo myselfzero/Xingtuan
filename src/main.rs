@@ -236,6 +236,7 @@ fn main() {
             hud::drag_rail,
             hud::hud_data,
             hud::set_size,
+            hud::set_rail_edge,
             limits::quota_state,
             claude::claude_link,
             ready
@@ -295,9 +296,17 @@ fn main() {
         })
         .on_window_event(|window, e| {
             if window.label() == "hud" {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-                    api.prevent_close();
-                    let _ = hud::display_hud(window.app_handle().clone(), hud::Mode::Rail);
+                match e {
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let _ = hud::display_hud(window.app_handle().clone(), hud::Mode::Rail);
+                    }
+                    tauri::WindowEvent::Focused(false)
+                        if hud::mode(window.app_handle()) == hud::Mode::Float =>
+                    {
+                        let _ = hud::display_hud(window.app_handle().clone(), hud::Mode::Rail);
+                    }
+                    _ => {}
                 }
             }
         })
@@ -324,7 +333,7 @@ async fn ready(app: AppHandle, window: tauri::WebviewWindow) {
                 (hud::Mode::Rail, hud::RailSize::Small, 58.5),
                 (hud::Mode::Rail, hud::RailSize::Medium, 68.25),
                 (hud::Mode::Rail, hud::RailSize::Large, 78.),
-                (hud::Mode::Float, hud::RailSize::Small, 352.),
+                (hud::Mode::Float, hud::RailSize::Small, 264.),
             ] {
                 if hud::set_size(app.clone(), size).is_err() {
                     app.exit(8);

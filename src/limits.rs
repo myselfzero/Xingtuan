@@ -27,6 +27,7 @@ pub struct Group {
 pub struct Limits {
     agy: Vec<Group>,
     agy_note: &'static str,
+    agy_desktop: bool,
     claude: Vec<Quota>,
     desktop: bool,
     linked: bool,
@@ -40,19 +41,49 @@ pub struct Limits {
 
 #[tauri::command]
 pub fn quota_state(state: State<Mutex<Limits>>) -> Limits {
-    state.lock().unwrap().clone()
+    let mut state = state.lock().unwrap();
+    state.agy_desktop = antigravity_desktop();
+    state.clone()
 }
 
 fn agy_path() -> Option<PathBuf> {
-    [
+    let mut candidates = Vec::new();
+    for key in ["AGY_PATH", "ANTIGRAVITY_CLI_PATH"] {
+        if let Some(path) = env::var_os(key) {
+            candidates.push(PathBuf::from(path));
+        }
+    }
+    if let Some(path) = env::var_os("PATH") {
+        for dir in env::split_paths(&path) {
+            candidates.push(dir.join("agy.exe"));
+        }
+    }
+    for (key, sub) in [
         ("LOCALAPPDATA", "agy/bin/agy.exe"),
         ("USERPROFILE", ".local/bin/agy.exe"),
+        ("APPDATA", "npm/agy.exe"),
+        ("LOCALAPPDATA", "Programs/Antigravity CLI/agy.exe"),
         ("LOCALAPPDATA", "Programs/Antigravity/bin/agy.exe"),
         ("ProgramFiles", "Antigravity/bin/agy.exe"),
+    ] {
+        if let Some(root) = env::var_os(key) {
+            candidates.push(PathBuf::from(root).join(sub));
+        }
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.is_absolute() && p.is_file())
+}
+
+fn antigravity_desktop() -> bool {
+    [
+        ("LOCALAPPDATA", "Programs/antigravity/Antigravity.exe"),
+        ("LOCALAPPDATA", "Programs/Antigravity/Antigravity.exe"),
+        ("ProgramFiles", "Antigravity/Antigravity.exe"),
     ]
     .into_iter()
     .filter_map(|(key, sub)| Some(PathBuf::from(env::var_os(key)?).join(sub)))
-    .find(|p| p.is_absolute() && p.is_file())
+    .any(|p| p.is_file())
 }
 
 pub fn sample(title: &str, left: f64, reset: i64, at: i64) -> Option<Quota> {
@@ -168,6 +199,7 @@ pub fn refresh(app: &AppHandle, cfg: &Settings, manual: bool) {
     read_claude(app, cfg);
     let state = app.state::<Mutex<Limits>>();
     let mut s = state.lock().unwrap();
+    s.agy_desktop = antigravity_desktop();
     s.enabled = cfg.agy_enabled && cfg.sources.contains_key("antigravity");
     if !s.enabled {
         s.agy.clear();
@@ -182,7 +214,11 @@ pub fn refresh(app: &AppHandle, cfg: &Settings, manual: bool) {
         return;
     }
     let Some(path) = agy_path() else {
-        s.agy_note = "未找到 agy.exe";
+        s.agy_note = if s.agy_desktop {
+            "已检测到桌面版，未找到官方 agy 命令行"
+        } else {
+            "未找到官方 agy 命令行"
+        };
         return;
     };
     s.busy = true;

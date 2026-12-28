@@ -171,7 +171,7 @@ function settings(){
       ${visible.length===1?'<div class="line">单头像样式<div class="group tabs">'+button("single:detail","经典数字","经典数字","",pressed(!cfg.single_ring))+button("single:ring","紧凑双环","紧凑双环","",pressed(cfg.single_ring))+'</div></div>':""}
     </section>
     <section class="panel quota-settings"><h2>订阅额度</h2>
-      <div class="row"><div class="grow">Antigravity<small>${cfg.agy_enabled?limits.agy_note||"已开启 · 每 5 分钟刷新，可手动刷新":"通过 agy 使用本机登录态向官方查询，每 5 分钟刷新。"}</small></div>${button("agy","自动查询 Antigravity 官方额度",cfg.agy_enabled?"已开启":"开启查询","",!cfg.sources.antigravity&&!cfg.agy_enabled?"disabled":pressed(cfg.agy_enabled))}</div>
+      <div class="row"><div class="grow">Antigravity<small>${cfg.agy_enabled?limits.agy_note||"已开启 · 每 5 分钟刷新，可手动刷新":limits.agy_desktop?"已检测到桌面版。开启后仅调用官方 agy usage 命令":"通过官方 agy 使用本机登录态查询，每 5 分钟刷新。"}</small></div>${button("agy","自动查询 Antigravity 官方额度",cfg.agy_enabled?"已开启":"开启查询","",!cfg.sources.antigravity&&!cfg.agy_enabled?"disabled":pressed(cfg.agy_enabled))}</div>
       <div class="row"><div class="grow">Claude Code<small>${limits.desktop?"桌面版采样于 "+QuotaView.stamp(limits.claude[0].at)+"。":"自动读取桌面版额度。"}${limits.linked?"终端状态栏已接入。":"终端用户可选接入状态栏。"}</small></div>${button("link","管理 Claude Code 状态栏",limits.linked?"还原配置":"接入状态栏","",!cfg.sources.claude&&!limits.linked?"disabled":"")}</div>
       <small>Codex 读取会话日志。Grok 和 DeepSeek Harness 的本机用量记录未提供订阅额度。</small>
     </section>
