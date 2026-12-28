@@ -107,6 +107,7 @@ pub fn read(path: &Path, lower: i64, mut write: impl FnMut(Event) -> Result<()>)
         write(Event {
             id: key(&format!("{session}:{index}")),
             session: session.clone(),
+            account: "default".into(),
             provider: if cli {
                 "antigravity-cli"
             } else {

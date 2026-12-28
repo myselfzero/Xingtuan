@@ -66,19 +66,41 @@ pub fn open(file: &Path) -> Result<Connection> {
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS preferences(id INTEGER PRIMARY KEY,config TEXT);
         CREATE TABLE IF NOT EXISTS checkpoints(agent TEXT,file TEXT,len INTEGER,stamp INTEGER,pos INTEGER,cursor TEXT,PRIMARY KEY(agent,file)) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS quotas(agent TEXT PRIMARY KEY,sample TEXT);
-        CREATE TABLE IF NOT EXISTS events(agent TEXT,id TEXT,file TEXT,session TEXT,at INTEGER,model TEXT,provider TEXT,i INTEGER,o INTEGER,r INTEGER,w INTEGER,calls INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(agent,id)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS quotas(agent TEXT,account TEXT NOT NULL DEFAULT 'default',sample TEXT,PRIMARY KEY(agent,account)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS events(agent TEXT,id TEXT,file TEXT,session TEXT,account TEXT NOT NULL DEFAULT 'default',at INTEGER,model TEXT,provider TEXT,i INTEGER,o INTEGER,r INTEGER,w INTEGER,calls INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(agent,id)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS events_by_time ON events(at);
         CREATE INDEX IF NOT EXISTS events_by_agent_time ON events(agent,at);
         CREATE INDEX IF NOT EXISTS events_by_file ON events(agent,file);")?;
-    if !db
+    let has_event_account = db
         .prepare("SELECT * FROM events LIMIT 0")?
         .column_names()
-        .contains(&"calls")
-    {
+        .contains(&"account");
+    if !has_event_account {
+        db.execute(
+            "ALTER TABLE events ADD COLUMN account TEXT NOT NULL DEFAULT 'default'",
+            [],
+        )?;
+    }
+    let has_event_calls = db
+        .prepare("SELECT * FROM events LIMIT 0")?
+        .column_names()
+        .contains(&"calls");
+    if !has_event_calls {
         db.execute(
             "ALTER TABLE events ADD COLUMN calls INTEGER NOT NULL DEFAULT 1",
             [],
+        )?;
+    }
+    let has_quota_account = db
+        .prepare("SELECT * FROM quotas LIMIT 0")?
+        .column_names()
+        .contains(&"account");
+    if !has_quota_account {
+        db.execute_batch(
+            "ALTER TABLE quotas RENAME TO quotas_legacy;
+             CREATE TABLE quotas(agent TEXT,account TEXT NOT NULL DEFAULT 'default',sample TEXT,PRIMARY KEY(agent,account)) WITHOUT ROWID;
+             INSERT INTO quotas(agent,account,sample) SELECT agent,'default',sample FROM quotas_legacy;
+             DROP TABLE quotas_legacy;",
         )?;
     }
     Ok(db)
@@ -203,12 +225,13 @@ impl Delta {
 }
 fn put(db: &Connection, a: &str, file: &str, e: Event, d: &mut Delta) -> Result<()> {
     let u = e.usage;
-    let mut stmt=db.prepare_cached("INSERT INTO events VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
-      ON CONFLICT(agent,id) DO UPDATE SET calls=excluded.calls,i=excluded.i,o=excluded.o,r=excluded.r,w=excluded.w,model=excluded.model,provider=excluded.provider
+    let mut stmt=db.prepare_cached("INSERT INTO events(agent,id,file,session,account,at,model,provider,i,o,r,w,calls)
+      VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+      ON CONFLICT(agent,id) DO UPDATE SET account=excluded.account,calls=excluded.calls,i=excluded.i,o=excluded.o,r=excluded.r,w=excluded.w,model=excluded.model,provider=excluded.provider
       WHERE excluded.i+excluded.o+excluded.r+excluded.w>=events.i+events.o+events.r+events.w")?;
     if stmt.execute(params![
-        a, e.id, file, e.session, e.at, e.model, e.provider, u.input, u.output, u.read, u.write,
-        e.calls
+        a, e.id, file, e.session, e.account, e.at, e.model, e.provider, u.input, u.output, u.read,
+        u.write, e.calls
     ])? > 0
     {
         d.mark()
@@ -246,6 +269,7 @@ fn legacy(
         let e = Event {
             id: key(&format!("{s}:{event}")),
             session: key(&s),
+            account: "default".into(),
             model: name(m),
             provider: if p.is_empty() { String::new() } else { name(p) },
             at: row.get(3)?,
@@ -270,7 +294,7 @@ fn read_usage(
     start: u64,
     lower: i64,
     mut add: impl FnMut(Event) -> Result<()>,
-    q: &mut Vec<Quota>,
+    q: &mut Vec<(String, Quota)>,
 ) -> Result<u64> {
     let mut buf = BufReader::with_capacity(128 * 1024, input);
     let mut line = Vec::new();
@@ -303,11 +327,18 @@ fn read_usage(
         if needed || !line.ends_with(b"\n") {
             match serde_json::from_slice::<serde_json::Value>(&line) {
                 Ok(v) => {
-                    if let Some(e) = ctx.parse(agent, &v, offset, q) {
+                    let mut samples = Vec::new();
+                    if let Some(e) = ctx.parse(agent, &v, offset, &mut samples) {
                         if e.at >= lower {
                             add(e)?
                         }
                     }
+                    let account = if ctx.account.is_empty() {
+                        "default".into()
+                    } else {
+                        ctx.account.clone()
+                    };
+                    q.extend(samples.into_iter().map(|sample| (account.clone(), sample)));
                 }
                 Err(_) if !line.ends_with(b"\n") => break,
                 Err(_) => {}
@@ -373,6 +404,7 @@ pub fn ingest(
         prior.as_ref().is_some_and(|p| len > p.0) && !source.legacy && !packed && ext == "jsonl";
     let mut ctx = Cursor {
         session: file.clone(),
+        account: "default".into(),
         ..Cursor::default()
     };
     if agent == "deepseek"
@@ -433,11 +465,18 @@ pub fn ingest(
                 .map(Vec::as_slice)
                 .unwrap_or(std::slice::from_ref(&v));
             for (i, v) in rows.iter().enumerate() {
-                if let Some(e) = ctx.parse(agent, v, i as u64, &mut q) {
+                let mut samples = Vec::new();
+                if let Some(e) = ctx.parse(agent, v, i as u64, &mut samples) {
                     if e.at >= lower {
                         write(e)?
                     }
                 }
+                let account = if ctx.account.is_empty() {
+                    "default".into()
+                } else {
+                    ctx.account.clone()
+                };
+                q.extend(samples.into_iter().map(|sample| (account.clone(), sample)));
             }
             len
         } else {
@@ -453,12 +492,18 @@ pub fn ingest(
         }
     };
     if !q.is_empty() {
-        let mut prev = read_quota(&tx, agent)?;
-        merge_quota(&mut prev, q);
-        tx.execute(
-            "INSERT OR REPLACE INTO quotas VALUES(?1,?2)",
-            params![agent, serde_json::to_string(&prev)?],
-        )?;
+        let mut grouped = BTreeMap::<String, Vec<Quota>>::new();
+        for (account, sample) in q {
+            grouped.entry(account).or_default().push(sample);
+        }
+        for (account, samples) in grouped {
+            let mut prev = read_quota_for(&tx, agent, &account)?;
+            merge_quota(&mut prev, samples);
+            tx.execute(
+                "INSERT OR REPLACE INTO quotas(agent,account,sample) VALUES(?1,?2,?3)",
+                params![agent, account, serde_json::to_string(&prev)?],
+            )?;
+        }
     }
     tx.execute(
         "INSERT OR REPLACE INTO checkpoints VALUES(?1,?2,?3,?4,?5,?6)",
@@ -475,16 +520,65 @@ pub fn ingest(
     Ok(change)
 }
 pub fn read_quota(db: &Connection, agent: &str) -> Result<Vec<Quota>> {
+    read_quota_for(db, agent, "default")
+}
+
+pub fn read_quota_for(db: &Connection, agent: &str, account: &str) -> Result<Vec<Quota>> {
     use rusqlite::OptionalExtension;
     let q = db
-        .query_row("SELECT sample FROM quotas WHERE agent=?1", [agent], |r| {
-            r.get::<_, String>(0)
-        })
+        .query_row(
+            "SELECT sample FROM quotas WHERE agent=?1 AND account=?2",
+            params![agent, account],
+            |r| r.get::<_, String>(0),
+        )
         .optional()?;
     Ok(match q {
         Some(raw) => serde_json::from_str(&raw)?,
         None => vec![],
     })
+}
+
+#[derive(Clone, Serialize, Debug)]
+pub struct AccountQuota {
+    pub agent: String,
+    pub account: String,
+    pub label: String,
+    pub samples: Vec<Quota>,
+}
+
+pub fn account_label(account: &str) -> String {
+    if account.is_empty() || account == "default" {
+        return "默认账户".into();
+    }
+    let tail: String = account
+        .chars()
+        .rev()
+        .take(8)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    format!("账户 · {tail}")
+}
+
+pub fn read_quotas(db: &Connection, agent: &str) -> Result<Vec<AccountQuota>> {
+    let mut stmt = db.prepare(
+        "SELECT account,sample FROM quotas WHERE agent=?1 ORDER BY CASE account WHEN 'default' THEN 0 ELSE 1 END,account",
+    )?;
+    let rows = stmt
+        .query_map([agent], |row| {
+            let account: String = row.get(0)?;
+            let raw: String = row.get(1)?;
+            let samples = serde_json::from_str(&raw).unwrap_or_default();
+            Ok(AccountQuota {
+                agent: agent.to_owned(),
+                label: account_label(&account),
+                account,
+                samples,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
 }
 
 #[derive(Default, Clone, Serialize, Debug)]
@@ -516,6 +610,7 @@ impl Total {
 #[derive(Default, Serialize)]
 pub struct Session {
     pub agent: String,
+    pub account: String,
     pub id: String,
     pub models: Vec<String>,
     pub total: Total,
@@ -523,6 +618,7 @@ pub struct Session {
 #[derive(Serialize)]
 pub struct Breakdown {
     pub agent: String,
+    pub account: String,
     pub model: String,
     pub provider: String,
     pub total: Total,
@@ -539,6 +635,15 @@ pub struct Report {
     pub models: Vec<Breakdown>,
     pub series: Vec<Total>,
     pub quotas: Vec<Quota>,
+    pub quota_accounts: Vec<AccountQuota>,
+    pub account_totals: Vec<AccountTotal>,
+}
+#[derive(Serialize)]
+pub struct AccountTotal {
+    pub agent: String,
+    pub account: String,
+    pub label: String,
+    pub total: Total,
 }
 pub fn report(
     db: &Connection,
@@ -556,44 +661,51 @@ pub fn report(
     let since = until - days * DAY;
     let mut totals = BTreeMap::<String, Total>::new();
     let mut sum = Total::default();
-    let mut sessions = HashMap::<(String, String), Session>::new();
+    let mut sessions = HashMap::<(String, String, String), Session>::new();
+    let mut account_totals = HashMap::<(String, String), Total>::new();
     let mut parts = HashMap::new();
     let mut series = vec![Total::default(); if days == 1 { 24 } else { days as usize }];
     let mut stmt = db.prepare_cached(
-        "SELECT agent,session,at,model,provider,i,o,r,w,calls FROM events WHERE at>=?1 AND at<?2",
+        "SELECT agent,account,session,at,model,provider,i,o,r,w,calls FROM events WHERE at>=?1 AND at<?2",
     )?;
     let mut rows = stmt.query(params![since, until])?;
     while let Some(row) = rows.next()? {
         let a: String = row.get(0)?;
+        let account: String = row.get(1)?;
         if !cfg.sources.contains_key(&a) {
             continue;
         }
-        let at = row.get(2)?;
-        let m: String = row.get(3)?;
+        let at = row.get(3)?;
+        let m: String = row.get(4)?;
         let u = Usage {
-            input: row.get(5)?,
-            output: row.get(6)?,
-            read: row.get(7)?,
-            write: row.get(8)?,
+            input: row.get(6)?,
+            output: row.get(7)?,
+            read: row.get(8)?,
+            write: row.get(9)?,
         };
-        let calls = row.get::<_, u32>(9)? as usize;
+        let calls = row.get::<_, u32>(10)? as usize;
         let price = prices::estimate(&base, &cfg.rates, &m, &u, at);
         totals
             .entry(a.clone())
             .or_default()
             .add(&u, at, price, calls);
+        account_totals
+            .entry((a.clone(), account.clone()))
+            .or_default()
+            .add(&u, at, price, calls);
         if !filter.is_empty() && a != filter {
             continue;
         }
-        let id: String = row.get(1)?;
-        let provider: String = row.get(4)?;
+        let id: String = row.get(2)?;
+        let provider: String = row.get(5)?;
         sum.add(&u, at, price, calls);
         let bucket = (at - since) / if days == 1 { 3600000 } else { DAY };
         series[bucket as usize].add(&u, at, price, calls);
         let session = sessions
-            .entry((a.clone(), id.clone()))
+            .entry((a.clone(), account.clone(), id.clone()))
             .or_insert_with(|| Session {
                 agent: a.clone(),
+                account: account.clone(),
                 id,
                 ..Default::default()
             });
@@ -602,7 +714,7 @@ pub fn report(
             session.models.push(m.clone())
         }
         parts
-            .entry((a, m, provider))
+            .entry((a, account, m, provider))
             .or_insert_with(Total::default)
             .add(&u, at, price, calls);
     }
@@ -617,8 +729,9 @@ pub fn report(
     });
     let mut models: Vec<_> = parts
         .into_iter()
-        .map(|((agent, model, provider), total)| Breakdown {
+        .map(|((agent, account, model, provider), total)| Breakdown {
             agent,
+            account,
             model,
             provider,
             total,
@@ -631,10 +744,29 @@ pub fn report(
             .then(l.model.cmp(&r.model))
             .then(l.agent.cmp(&r.agent))
     });
-    let quotas = read_quota(db, if filter.is_empty() { "codex" } else { filter })?
+    let quota_agent = if filter.is_empty() { "codex" } else { filter };
+    let quotas = read_quota(db, quota_agent)?
         .into_iter()
         .filter(|q| q.reset > until)
         .collect();
+    let mut quota_accounts = Vec::new();
+    for agent in if filter.is_empty() {
+        AGENTS.to_vec()
+    } else {
+        vec![filter]
+    } {
+        quota_accounts.extend(read_quotas(db, agent)?);
+    }
+    let mut account_totals: Vec<_> = account_totals
+        .into_iter()
+        .map(|((agent, account), total)| AccountTotal {
+            agent,
+            label: account_label(&account),
+            account,
+            total,
+        })
+        .collect();
+    account_totals.sort_by(|a, b| a.agent.cmp(&b.agent).then(a.label.cmp(&b.label)));
     let latest = db.query_row(
         "SELECT COALESCE(MAX(at),0) FROM events WHERE at<?1 AND (?2='' OR agent=?2)",
         params![until, filter],
@@ -651,5 +783,7 @@ pub fn report(
         models,
         series,
         quotas,
+        quota_accounts,
+        account_totals,
     })
 }

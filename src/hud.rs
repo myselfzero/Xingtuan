@@ -353,6 +353,7 @@ fn summary(
     let cfg = ledger::load(&tx)?;
     let now = ledger::now();
     let quotas = ledger::read_quota(&tx, "codex")?;
+    let quota_accounts = ledger::read_quotas(&tx, "codex")?;
     let mut stmt = tx.prepare(
         "SELECT agent,SUM(i+o+r+w),SUM(calls) FROM events WHERE at>=?1 AND at<?2 GROUP BY agent",
     )?;
@@ -367,7 +368,7 @@ fn summary(
     Ok(serde_json::json!({
         "sources":cfg.sources.keys().collect::<Vec<_>>(),"hidden":cfg.rail_hidden,"single_ring":cfg.single_ring,
         "legacy":cfg.sources.get("codex").is_some_and(|s|s.legacy),
-        "quotas":quotas,"totals":totals,"status":status,"size":placement.size,"edge":placement.edge,"agy_enabled":cfg.agy_enabled
+        "quotas":quotas,"quota_accounts":quota_accounts,"totals":totals,"status":status,"size":placement.size,"edge":placement.edge,"agy_enabled":cfg.agy_enabled
     }))
 }
 

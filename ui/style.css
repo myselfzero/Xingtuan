@@ -119,3 +119,4 @@ dialog input,dialog select{margin-top:5px}label{color:var(--sub);font-size:13px}
 .quota-grid .panel>.line:first-child{align-content:start}
 .quota-grid .panel{display:flex;flex-direction:column}
 .quota-grid .panel>.line:first-child{flex:1}
+.account-panel h2{font-size:15px}.account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px;margin-top:10px}.account-card{padding:11px 12px;background:var(--soft);border-radius:10px;min-width:0}.account-card strong{font-size:12px}.account-card span{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:12px}.account-card b{display:block;margin-top:6px;font-size:18px;color:var(--accent)}.account-card small{margin-top:2px;font-size:11px}

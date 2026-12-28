@@ -31,6 +31,7 @@ const clock = n => new Date(n).toLocaleTimeString("zh-CN",{hour:"2-digit",minute
 const date = n => `${new Date(n).getMonth()+1}/${new Date(n).getDate()}`;
 const timestamp = n => date(n)+" "+clock(n);
 const money = (v,s) => v>0 && v<.01?"<"+s+"0.01":s+v.toFixed(2);
+const accountText = a => !a||a==="default"?"默认账户":"账户 · "+String(a).slice(-8);
 function estimate(t) {
   if (!t.calls) return "—";
   if (t.unknown===t.tokens) return "未定价";
@@ -106,7 +107,7 @@ function split(t){
 function quota(){
   const ids=filter?[filter]:["codex","claude","antigravity"];
   const panels=ids.filter(k=>cfg.sources[k]).flatMap(k=>{
-    const groups=QuotaView.groups(k,data.quotas,limits);
+    const groups=QuotaView.groups(k,data.quota_accounts?.length?data.quota_accounts:data.quotas,limits);
     const desc=k==="codex"&&cfg.sources[k].legacy?"切换到 Codex 会话日志以显示额度":QuotaView.hint(k,limits);
     if(!groups.length){
       if(!filter&&k!=="codex")return [];
@@ -120,14 +121,20 @@ function quota(){
   });
   return panels.length?`<div class="quota-grid">${panels.join("")}</div>`:"";
 }
+function accountTotals(){
+  const rows=(data.account_totals||[]).filter(x=>!filter||x.agent===filter);
+  if(rows.length<2)return "";
+  return `<section class="panel account-panel"><div class="line"><h2>账号用量</h2><small>按客户端日志中的账号标识保留</small></div>
+    <div class="account-grid">${rows.map(x=>`<div class="account-card"><div class="line"><strong>${esc(agents[x.agent]?.[0]||x.agent)}</strong><span>${esc(x.label||"默认账户")}</span></div><b>${short(x.total.tokens)} Token</b><small>${fmt(x.total.calls)} 次调用 · 最近 ${x.total.at?timestamp(x.total.at):"暂无记录"}</small></div>`).join("")}</div></section>`;
+}
 function detailRow(a,title,desc,t){
   return `<div class="row">${pic(a)}<div class="grow"><div class="clip" title="${esc(title)}">${esc(title)}</div><small>${esc(desc)} · ${fmt(t.calls)} 次</small></div>
     <div class="right"><b>${fmt(t.tokens)}</b><small>${estimate(t)}${t.unknown&&t.unknown!==t.tokens?" · 部分缺价":""}</small></div></div>`;
 }
 function overview(){
   const t=data.sum;
-  const models=data.models.map(m=>detailRow(m.agent,m.model==="unknown"?"未知模型":m.model,agents[m.agent][0]+(m.provider?" · "+m.provider:""),m.total));
-  return heading()+syncStatus()+quota()+(t.calls?
+  const models=data.models.map(m=>detailRow(m.agent,m.model==="unknown"?"未知模型":m.model,agents[m.agent][0]+" · "+accountText(m.account)+(m.provider?" · "+m.provider:""),m.total));
+  return heading()+syncStatus()+quota()+accountTotals()+(t.calls?
     `<section class="stats">
       <div class="stat"><small>Token 用量</small><b title="${fmt(t.tokens)}">${short(t.tokens)}</b><small>含缓存读写</small></div>
       <div class="stat"><small>调用次数</small><b>${fmt(t.calls)}</b><small>${fmt(data.session_count)} 个会话</small></div>
@@ -138,7 +145,7 @@ function overview(){
 }
 function sessions(){
   if(!data.session_count)return heading()+empty();
-  const rows=data.sessions.map(s=>detailRow(s.agent,s.models.map(m=>m==="unknown"?"未知模型":m).join(" · "),timestamp(s.total.at)+" · "+s.id.slice(0,7),s.total));
+  const rows=data.sessions.map(s=>detailRow(s.agent,s.models.map(m=>m==="unknown"?"未知模型":m).join(" · "),timestamp(s.total.at)+" · "+accountText(s.account)+" · "+s.id.slice(0,7),s.total));
   return heading()+`<div class="line">${syncStatus()}<small>共 ${data.session_count} 个会话 · 按最近调用排序</small></div>
    <section class="panel"><div class="line"><h2>模型与会话编号</h2><small>Token / 预估费用</small></div>${rows.join("")}</section>
    <div class="line">${button("page:prev","上一页","上一页","",offset?"":"disabled")}<small>${offset/30+1} / ${Math.ceil(data.session_count/30)}</small>${button("page:next","下一页","下一页","",offset+30>=data.session_count?"disabled":"")}</div>`;

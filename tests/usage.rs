@@ -68,6 +68,41 @@ fn incremental() {
     assert!(read_quota(&db, "codex").unwrap().is_empty());
     assert!(report(&db, 7, "", 0, t + 1).unwrap().sessions.is_empty());
 }
+
+#[test]
+fn codex_accounts_keep_separate_usage_and_quota_reset() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = dir.path().join("rollout-accounts.jsonl");
+    let source = src(f.clone());
+    let mut db = configured("codex", source.clone());
+    let t = now();
+    let account = |id: &str, total: i64| {
+        vec![
+            json!({"type":"session_meta","payload":{"id":format!("session-{id}"),"creator_account_id":id}}),
+            json!({"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":total},"last_token_usage":{"input_tokens":10,"output_tokens":5}},"rate_limits":{"primary":{"used_percent":20,"window_minutes":300,"resets_at":t+DAY}}}}),
+        ]
+    };
+    let mut rows = account("acct-one", 15);
+    rows.extend(account("acct-two", 30));
+    fs::write(
+        &f,
+        rows.into_iter()
+            .map(|v| v.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    ingest(&mut db, "codex", &source, &f, 0).unwrap();
+    let report = report(&db, 7, "codex", 0, t + 1).unwrap();
+    assert_eq!(report.account_totals.len(), 2);
+    assert_eq!(report.quota_accounts.len(), 2);
+    assert!(report
+        .quota_accounts
+        .iter()
+        .all(|q| q.samples[0].reset == t + DAY));
+}
+
 #[test]
 fn deepseek_packed() {
     let dir = tempfile::tempdir().unwrap();

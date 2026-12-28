@@ -34,9 +34,26 @@ pub fn name(v: &str) -> String {
     }
 }
 
+fn account_value(v: &Value) -> Option<String> {
+    for key_name in [
+        "creator_account_id",
+        "account_id",
+        "accountId",
+        "user_id",
+        "userId",
+    ] {
+        if let Some(value) = v[key_name].as_str().filter(|v| !v.trim().is_empty()) {
+            return Some(value.trim().chars().take(128).collect());
+        }
+    }
+    None
+}
+
 #[derive(Clone, Default, Serialize, Deserialize, Debug)]
 pub struct Cursor {
     pub session: String,
+    #[serde(default)]
+    pub account: String,
     pub model: String,
     pub provider: String,
     pub last_total: Option<i64>,
@@ -62,6 +79,7 @@ impl Usage {
 pub struct Event {
     pub id: String,
     pub session: String,
+    pub account: String,
     pub model: String,
     pub provider: String,
     pub at: i64,
@@ -188,6 +206,9 @@ impl Cursor {
         quota: &mut Vec<Quota>,
     ) -> Option<Event> {
         let typ = text(v, "type");
+        if let Some(account) = account_value(v).or_else(|| account_value(&v["payload"])) {
+            self.account = account;
+        }
         let mut at = timestamp(&v["timestamp"])
             .or_else(|| timestamp(&v["time"]))
             .or_else(|| timestamp(&v["created"]))
@@ -208,6 +229,9 @@ impl Cursor {
                     };
                     if !raw.is_empty() {
                         self.session = key(raw)
+                    }
+                    if let Some(account) = account_value(p) {
+                        self.account = account;
                     }
                     return None;
                 }
@@ -389,9 +413,15 @@ impl Cursor {
         if model.is_empty() {
             model = "unknown".into()
         }
+        let account = if self.account.is_empty() {
+            "default".into()
+        } else {
+            self.account.clone()
+        };
         Some(Event {
-            id: key(&format!("{session}:{id}")),
+            id: key(&format!("{account}:{session}:{id}")),
             session,
+            account,
             at,
             model,
             provider,

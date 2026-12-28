@@ -38,6 +38,12 @@ const QuotaView=(()=>{
   }
   function groups(k,codex,limits){
     if(k==="antigravity")return limits.agy;
+    if(k==="codex"){
+      const accounts=(codex||[]).filter(x=>x&&x.agent==="codex"&&Array.isArray(x.samples));
+      if(accounts.length)return accounts.map(x=>({name:x.label||"默认账户",account:x.account,samples:x.samples}));
+      if((codex||[]).some(x=>x&&x.title))return [{name:"默认账户",account:"default",samples:codex}];
+      return [];
+    }
     const samples=k==="codex"?codex:k==="claude"?limits.claude:[];
     return samples.length?[{name:"",samples}]:[];
   }

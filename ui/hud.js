@@ -16,7 +16,7 @@ const control=(k,title)=>`<button class="icon" data-key="${k}" title="${title}" 
 const amount=n=>n>=1e8?(n/1e8).toFixed(2)+" 亿":n>=1e4?(n/1e4).toFixed(2)+" 万":n.toLocaleString("zh-CN");
 let data,limits,days=7,revision=0,selected,modelGroup="";
 const sizes={small:"小",medium:"中",large:"大"};
-const groups=k=>QuotaView.groups(k,data.quotas,limits);
+const groups=k=>QuotaView.groups(k,data.quota_accounts?.length?data.quota_accounts:data.quotas,limits);
 const current=k=>groups(k).find(g=>g.name===modelGroup)||groups(k)[0];
 const rowsFor=k=>QuotaView.rows(current(k)?.samples||[]);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");

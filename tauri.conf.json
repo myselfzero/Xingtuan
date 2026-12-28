@@ -28,7 +28,7 @@
         "width": 352, "height": 500, "visible": false, "focus": false,
         "alwaysOnTop": true, "skipTaskbar": false, "resizable": false,
         "decorations": false,
-        "backgroundColor": "#101416", "shadow": false
+        "transparent": true, "shadow": false
       }
     ],
     "security": {
