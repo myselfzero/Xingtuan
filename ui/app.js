@@ -127,6 +127,14 @@ function accountTotals(){
   return `<section class="panel account-panel"><div class="line"><h2>账号用量</h2><small>按客户端日志中的账号标识保留</small></div>
     <div class="account-grid">${rows.map(x=>`<div class="account-card"><div class="line"><strong>${esc(agents[x.agent]?.[0]||x.agent)}</strong><span>${esc(x.label||"默认账户")}</span></div><b>${short(x.total.tokens)} Token</b><small>${fmt(x.total.calls)} 次调用 · 最近 ${x.total.at?timestamp(x.total.at):"暂无记录"}</small></div>`).join("")}</div></section>`;
 }
+function agyQuotaControl(){
+  const cli=!!limits.agy_cli,on=!!cfg.agy_enabled;
+  const note=cli?(on?limits.agy_note||"已开启 · 每 5 分钟刷新，可手动刷新":"通过官方 agy 使用本机登录态查询，每 5 分钟刷新"):
+    limits.agy_desktop?"已检测到桌面版，但未安装官方 agy 命令行。星团只显示本机记录":"未找到官方 agy 命令行。星团只显示本机记录";
+  const label=on?(cli?"已开启":"关闭查询"):cli?"开启查询":"不可用";
+  const disabled=!on&&!cli||(!cfg.sources.antigravity&&!on);
+  return `<div class="row"><div class="grow">Antigravity<small>${note}</small></div>${button("agy","自动查询 Antigravity 官方额度",label,"",disabled?"disabled":pressed(on))}</div>`;
+}
 function detailRow(a,title,desc,t){
   return `<div class="row">${pic(a)}<div class="grow"><div class="clip" title="${esc(title)}">${esc(title)}</div><small>${esc(desc)} · ${fmt(t.calls)} 次</small></div>
     <div class="right"><b>${fmt(t.tokens)}</b><small>${estimate(t)}${t.unknown&&t.unknown!==t.tokens?" · 部分缺价":""}</small></div></div>`;
@@ -178,14 +186,14 @@ function settings(){
       ${visible.length===1?'<div class="line">单头像样式<div class="group tabs">'+button("single:detail","经典数字","经典数字","",pressed(!cfg.single_ring))+button("single:ring","紧凑双环","紧凑双环","",pressed(cfg.single_ring))+'</div></div>':""}
     </section>
     <section class="panel quota-settings"><h2>订阅额度</h2>
-      <div class="row"><div class="grow">Antigravity<small>${cfg.agy_enabled?limits.agy_note||"已开启 · 每 5 分钟刷新，可手动刷新":limits.agy_desktop?"已检测到桌面版。开启后仅调用官方 agy usage 命令":"通过官方 agy 使用本机登录态查询，每 5 分钟刷新。"}</small></div>${button("agy","自动查询 Antigravity 官方额度",cfg.agy_enabled?"已开启":"开启查询","",!cfg.sources.antigravity&&!cfg.agy_enabled?"disabled":pressed(cfg.agy_enabled))}</div>
+      ${agyQuotaControl()}
       <div class="row"><div class="grow">Claude Code<small>${limits.desktop?"桌面版采样于 "+QuotaView.stamp(limits.claude[0].at)+"。":"自动读取桌面版额度。"}${limits.linked?"终端状态栏已接入。":"终端用户可选接入状态栏。"}</small></div>${button("link","管理 Claude Code 状态栏",limits.linked?"还原配置":"接入状态栏","",!cfg.sources.claude&&!limits.linked?"disabled":"")}</div>
       <small>Codex 读取会话日志。Grok 和 DeepSeek Harness 的本机用量记录未提供订阅额度。</small>
     </section>
     <section class="panel setup"><div class="line"><h2>数据来源 · ${Object.keys(cfg.sources).length} / 5</h2>${button("discover","检查常用目录，保留自选路径和已停用的来源",icon("sync")+"自动识别","ghost")}</div>${sources}</section>
     <div class="line"><small>只读原文件，保存最近 30 天的统计。可随时停用。</small>${first?button("enter","进入概览",Object.keys(cfg.sources).length?"进入概览":"稍后设置","primary"):""}</div>
     ${first?"":`<section class="panel"><div class="row"><div class="grow">开机启动<small>登录 Windows 时自动打开星团</small></div>${button("startup","开机启动",autostart?"已开启":"已关闭","",autostart===null?"disabled":pressed(autostart))}</div>
-    <div class="row"><div class="grow">星团 0.5.4<small>关闭主面板保留悬浮窗，右键托盘图标可退出。</small></div>${pic("")}</div></section>`}`;
+    <div class="row"><div class="grow">星团 0.5.5<small>关闭主面板保留悬浮窗，右键托盘图标可退出。</small></div>${pic("")}</div></section>`}`;
 }
 function pricing(){
   const dict={...rates,...cfg.rates};

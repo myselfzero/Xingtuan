@@ -28,6 +28,7 @@ pub struct Limits {
     agy: Vec<Group>,
     agy_note: &'static str,
     agy_desktop: bool,
+    agy_cli: bool,
     claude: Vec<Quota>,
     desktop: bool,
     linked: bool,
@@ -43,6 +44,7 @@ pub struct Limits {
 pub fn quota_state(state: State<Mutex<Limits>>) -> Limits {
     let mut state = state.lock().unwrap();
     state.agy_desktop = antigravity_desktop();
+    state.agy_cli = agy_path().is_some();
     state.clone()
 }
 
@@ -200,6 +202,7 @@ pub fn refresh(app: &AppHandle, cfg: &Settings, manual: bool) {
     let state = app.state::<Mutex<Limits>>();
     let mut s = state.lock().unwrap();
     s.agy_desktop = antigravity_desktop();
+    s.agy_cli = agy_path().is_some();
     s.enabled = cfg.agy_enabled && cfg.sources.contains_key("antigravity");
     if !s.enabled {
         s.agy.clear();
@@ -215,9 +218,9 @@ pub fn refresh(app: &AppHandle, cfg: &Settings, manual: bool) {
     }
     let Some(path) = agy_path() else {
         s.agy_note = if s.agy_desktop {
-            "已检测到桌面版，未找到官方 agy 命令行"
+            "已检测到桌面版，但未安装官方 agy 命令行。星团只显示本机记录"
         } else {
-            "未找到官方 agy 命令行"
+            "未找到官方 agy 命令行。星团只显示本机记录"
         };
         return;
     };
