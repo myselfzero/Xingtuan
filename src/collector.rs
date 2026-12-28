@@ -170,8 +170,7 @@ impl Worker {
                 && p == s.path.with_file_name(format!(
                     "{}-wal",
                     s.path.file_name().unwrap_or_default().to_string_lossy()
-                ))
-            {
+                )) {
                 s.path.clone()
             } else if a == "antigravity" && p.extension().is_some_and(|s| s == "db-wal") {
                 p.with_extension("db")
