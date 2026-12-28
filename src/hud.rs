@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn resize_rail_without_moving_float() {
         let mut p: Placement =
-            serde_json::from_str(r#"{"mode":"rail","edge":"Right","along":0.5,"monitor":null}"#)
+            serde_json::from_str(r#"{"mode":"rail","edge":"right","along":0.5,"monitor":null}"#)
                 .unwrap();
         assert_eq!(p.size, RailSize::Small);
         for (size, w, h) in [
