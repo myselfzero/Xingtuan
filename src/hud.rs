@@ -455,7 +455,10 @@ mod tests {
                     1.
                 )
                 .0,
-                PhysicalSize::new(264, 375)
+                PhysicalSize::new(
+                    (352. * size.scale()).round() as u32,
+                    (500. * size.scale()).round() as u32,
+                )
             );
         }
     }
