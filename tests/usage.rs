@@ -247,7 +247,15 @@ fn parser_accepts_string_and_unsigned_token_counts() {
             &mut quotas,
         )
         .unwrap();
-    assert_eq!(event.usage, Usage { input: 100, output: 25, read: 5, write: 2 });
+    assert_eq!(
+        event.usage,
+        Usage {
+            input: 100,
+            output: 25,
+            read: 5,
+            write: 2
+        }
+    );
     assert_eq!(event.usage.total(), 132);
 }
 
