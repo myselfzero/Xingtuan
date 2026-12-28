@@ -185,7 +185,7 @@ function settings(){
     <section class="panel setup"><div class="line"><h2>数据来源 · ${Object.keys(cfg.sources).length} / 5</h2>${button("discover","检查常用目录，保留自选路径和已停用的来源",icon("sync")+"自动识别","ghost")}</div>${sources}</section>
     <div class="line"><small>只读原文件，保存最近 30 天的统计。可随时停用。</small>${first?button("enter","进入概览",Object.keys(cfg.sources).length?"进入概览":"稍后设置","primary"):""}</div>
     ${first?"":`<section class="panel"><div class="row"><div class="grow">开机启动<small>登录 Windows 时自动打开星团</small></div>${button("startup","开机启动",autostart?"已开启":"已关闭","",autostart===null?"disabled":pressed(autostart))}</div>
-    <div class="row"><div class="grow">星团 0.5.2<small>关闭主面板保留悬浮窗，右键托盘图标可退出。</small></div>${pic("")}</div></section>`}`;
+    <div class="row"><div class="grow">星团 0.5.3<small>关闭主面板保留悬浮窗，右键托盘图标可退出。</small></div>${pic("")}</div></section>`}`;
 }
 function pricing(){
   const dict={...rates,...cfg.rates};
