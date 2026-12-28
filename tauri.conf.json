@@ -1,6 +1,6 @@
 {
   "productName": "星团",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "identifier": "app.xingtuan.usage",
   "build": {
     "frontendDist": "ui"
@@ -26,7 +26,7 @@
       {
         "label": "hud", "title": "星团 · 额度", "url": "hud.html",
         "width": 352, "height": 500, "visible": false, "focus": false,
-        "alwaysOnTop": true, "skipTaskbar": false, "resizable": false,
+        "alwaysOnTop": true, "skipTaskbar": true, "resizable": false,
         "decorations": false,
         "transparent": true, "shadow": false
       }
