@@ -79,7 +79,7 @@ fn codex_accounts_keep_separate_usage_and_quota_reset() {
     let account = |id: &str, total: i64| {
         vec![
             json!({"type":"session_meta","payload":{"id":format!("session-{id}"),"creator_account_id":id}}),
-            json!({"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":total},"last_token_usage":{"input_tokens":10,"output_tokens":5}},"rate_limits":{"primary":{"used_percent":20,"window_minutes":300,"resets_at":t+DAY}}}}),
+            json!({"timestamp":t,"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":total},"last_token_usage":{"input_tokens":10,"output_tokens":5}},"rate_limits":{"primary":{"used_percent":20,"window_minutes":300,"resets_at":t+DAY}}}}),
         ]
     };
     let mut rows = account("acct-one", 15);
