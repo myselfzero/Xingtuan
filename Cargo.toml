@@ -1,0 +1,41 @@
+[package]
+name = "xingtuan"
+version = "0.5.1"
+description = "星团 · 本机用量统计"
+edition = "2021"
+default-run = "Xingtuan"
+
+[[bin]]
+name = "Xingtuan"
+path = "src/main.rs"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+tauri = { version = "2.12.4", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "2.4.1"
+tauri-plugin-autostart = "2.5.1"
+rfd = "0.16"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+chrono = "0.4"
+notify = "8.2"
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+sha2 = "0.10"
+zstd = "0.13"
+anyhow = "1"
+memchr = "2"
+prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
+
+[build-dependencies]
+tauri-build = "2.7.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = "symbols"
+opt-level = "s"
+codegen-units = 8

@@ -1,0 +1,22 @@
+/* Operate · primitive */
+:root {
+ --n0:oklch(15% .009 230); --n1:oklch(18.5% .009 230); --n2:oklch(21.5% .01 230);
+ --n3:oklch(25.5% .011 230); --n4:oklch(32% .012 230); --n5:oklch(39% .013 230);
+ --n6:oklch(70% .016 230); --n7:oklch(81% .012 230); --n8:oklch(96% .006 230);
+ --m1:oklch(83% .143 161); --m2:oklch(89% .14 161); --m3:oklch(75% .135 161);
+ --orange:oklch(78% .16 62); --alarm:oklch(70% .213 25);
+ --red:oklch(78% .126 24); --amber:oklch(83% .13 75); --sky:oklch(78% .099 239);
+ --type:"Segoe UI Variable","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+ --digits:"Segoe UI Variable Display","Segoe UI",var(--type);
+ /* semantic */
+ --bg:var(--n1); --surface:var(--n2); --soft:var(--n3); --hover:var(--n4); --line:var(--n4);
+ --ink:var(--n8); --muted:var(--n6); --sub:var(--n7); --accent:var(--m1); --on-accent:var(--n0);
+ --hour:var(--orange); --week:var(--m1); --low:var(--alarm);
+ --warn:var(--amber); --danger:var(--red); --ring:var(--m2); --scrim:oklch(7% .01 230 / .72);
+ --tint:color-mix(in oklch,var(--accent) 11%,var(--surface));
+ /* component */
+ --sidebar:var(--surface); --btn:var(--soft); --btn-hover:var(--hover); --btn-press:var(--n5);
+ --ring-hour:var(--hour); --ring-week:var(--week); --ring-low:var(--low);
+ --chart:var(--accent); --track:var(--n4); --card:var(--surface); --title-font:var(--digits);
+ --radius:14px; --small:9px; --gap:clamp(18px,3.1vw,42px); color-scheme:dark
+}

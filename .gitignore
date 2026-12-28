@@ -1,0 +1,9 @@
+/target
+/dist
+/gen
+*.log
+*.sqlite*
+*.pdb
+/.test-data
+/node_modules
+
