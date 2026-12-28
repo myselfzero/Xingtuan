@@ -69,6 +69,7 @@ pub fn open(file: &Path) -> Result<Connection> {
         CREATE TABLE IF NOT EXISTS quotas(agent TEXT PRIMARY KEY,sample TEXT);
         CREATE TABLE IF NOT EXISTS events(agent TEXT,id TEXT,file TEXT,session TEXT,at INTEGER,model TEXT,provider TEXT,i INTEGER,o INTEGER,r INTEGER,w INTEGER,calls INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(agent,id)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS events_by_time ON events(at);
+        CREATE INDEX IF NOT EXISTS events_by_agent_time ON events(agent,at);
         CREATE INDEX IF NOT EXISTS events_by_file ON events(agent,file);")?;
     if !db
         .prepare("SELECT * FROM events LIMIT 0")?

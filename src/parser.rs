@@ -6,7 +6,13 @@ pub const AGENTS: [&str; 5] = ["codex", "claude", "antigravity", "deepseek", "gr
 
 pub fn key(text: &str) -> String {
     let d = Sha256::digest(text.as_bytes());
-    d[..12].iter().map(|v| format!("{v:02x}")).collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(24);
+    for byte in &d[..12] {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
 }
 
 pub fn name(v: &str) -> String {
@@ -96,7 +102,12 @@ fn timestamp(v: &Value) -> Option<i64> {
     )
 }
 fn num(v: &Value, k: &str) -> i64 {
-    v[k].as_i64().unwrap_or(0)
+    let value = &v[k];
+    value
+        .as_i64()
+        .or_else(|| value.as_u64().and_then(|n| i64::try_from(n).ok()))
+        .or_else(|| value.as_str().and_then(|s| s.trim().parse().ok()))
+        .unwrap_or(0)
 }
 fn text<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or("")

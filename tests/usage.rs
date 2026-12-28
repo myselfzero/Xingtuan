@@ -225,6 +225,33 @@ fn harness_route_and_custom_price() {
 }
 
 #[test]
+fn parser_accepts_string_and_unsigned_token_counts() {
+    let mut cursor = Cursor::default();
+    let mut quotas = vec![];
+    let event = cursor
+        .parse(
+            "deepseek",
+            &json!({
+                "type": "assistant/message",
+                "time": now(),
+                "data": {
+                    "usage": {
+                        "inputTokens": "100",
+                        "outputTokens": 25u64,
+                        "cacheReadTokens": "5",
+                        "cacheWriteTokens": 2u64
+                    }
+                }
+            }),
+            0,
+            &mut quotas,
+        )
+        .unwrap();
+    assert_eq!(event.usage, Usage { input: 100, output: 25, read: 5, write: 2 });
+    assert_eq!(event.usage.total(), 132);
+}
+
+#[test]
 fn switch_and_paginate() {
     let dir = tempfile::tempdir().unwrap();
     let f = dir.path().join("usage.json");

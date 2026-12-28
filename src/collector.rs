@@ -2,7 +2,7 @@ use notify::{EventKind, RecursiveMode, Watcher};
 use rusqlite::Connection;
 use serde::Serialize;
 use std::{
-    collections::{BTreeSet, VecDeque},
+    collections::{BTreeSet, HashSet, VecDeque},
     path::{Path, PathBuf},
     sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
@@ -43,6 +43,7 @@ pub fn start(app: AppHandle, path: PathBuf, db: Connection, cfg: Settings) -> St
             cfg,
             tx,
             queue: VecDeque::new(),
+            queued: HashSet::new(),
             watcher: None,
             status,
             stats: Status::default(),
@@ -57,6 +58,7 @@ struct Worker {
     cfg: Settings,
     tx: mpsc::Sender<Action>,
     queue: VecDeque<(String, PathBuf)>,
+    queued: HashSet<(String, PathBuf)>,
     watcher: Option<notify::RecommendedWatcher>,
     status: Arc<Mutex<Status>>,
     stats: Status,
@@ -75,6 +77,7 @@ impl Worker {
             crate::limits::refresh(&self.app, &self.cfg, manual);
         }
         self.queue.clear();
+        self.queued.clear();
         self.stats.failed.clear();
         self.stats.polling.clear();
         self.watcher = None;
@@ -163,20 +166,21 @@ impl Worker {
     }
     fn enqueue(&mut self, p: &Path) {
         for (a, s) in &self.cfg.sources {
-            let native;
-            let path = if s.legacy && p == Path::new(&format!("{}-wal", s.path.display())) {
-                &s.path
+            let path = if s.legacy && p == s.path.with_file_name(format!(
+                "{}-wal",
+                s.path.file_name().unwrap_or_default().to_string_lossy()
+            )) {
+                s.path.clone()
             } else if a == "antigravity" && p.extension().is_some_and(|s| s == "db-wal") {
-                native = p.with_extension("db");
-                native.as_path()
+                p.with_extension("db")
             } else {
-                p
+                p.to_owned()
             };
-            if ledger::accepts(a, s, path)
+            if ledger::accepts(a, s, &path)
                 && path.is_file()
-                && !self.queue.iter().any(|(k, f)| k == a && f == path)
+                && self.queued.insert((a.clone(), path.clone()))
             {
-                self.queue.push_front((a.clone(), path.to_owned()));
+                self.queue.push_front((a.clone(), path));
             }
         }
     }
@@ -225,6 +229,7 @@ impl Worker {
             let Some((a, p)) = self.queue.pop_front() else {
                 continue;
             };
+            self.queued.remove(&(a.clone(), p.clone()));
             if ledger::ingest(
                 &mut self.db,
                 &a,
