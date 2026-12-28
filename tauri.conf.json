@@ -1,6 +1,6 @@
 {
   "productName": "星团",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "identifier": "app.xingtuan.usage",
   "build": {
     "frontendDist": "ui"

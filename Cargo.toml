@@ -1,6 +1,6 @@
 [package]
 name = "xingtuan"
-version = "0.5.1"
+version = "0.5.2"
 description = "星团 · 本机用量统计"
 edition = "2021"
 default-run = "Xingtuan"

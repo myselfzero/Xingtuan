@@ -2,18 +2,20 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "星团"
-!define VERSION "0.5.1"
+!ifndef VERSION
+!define VERSION "0.5.2"
+!endif
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Xingtuan"
 !define MUI_ICON "..\icons\icon.ico"
 !define MUI_UNICON "..\icons\icon.ico"
 Name "星团"
-OutFile "..\dist\0.5.1\星团_0.5.1_x64-setup.exe"
+OutFile "..\dist\${VERSION}\星团_${VERSION}_x64-setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Xingtuan"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 8
-VIProductVersion "0.5.1.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "星团"
 VIAddVersionKey "FileDescription" "星团安装程序"
 VIAddVersionKey "FileVersion" "${VERSION}"

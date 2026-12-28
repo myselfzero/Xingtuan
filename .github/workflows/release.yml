@@ -1,0 +1,57 @@
+name: Release Windows installer
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+          components: rustfmt
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress --yes
+          Add-Content $env:GITHUB_PATH 'C:\Program Files (x86)\NSIS'
+
+      - name: Read project version
+        id: version
+        shell: pwsh
+        run: |
+          $version=(Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag 与项目版本不一致" }
+
+      - name: Build installer and portable binary
+        shell: pwsh
+        run: ./tools/package.ps1
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xingtuan-windows-${{ github.ref_name }}
+          path: dist/${{ steps.version.outputs.version }}/
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version='${{ steps.version.outputs.version }}'
+          gh release create $env:GITHUB_REF_NAME `
+            "dist/$version/星团_${version}_x64-setup.exe" `
+            "dist/$version/星团.exe" `
+            --title "星团 $version" --generate-notes

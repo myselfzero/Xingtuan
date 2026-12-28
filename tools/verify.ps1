@@ -1,5 +1,6 @@
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Resolve-Path "$PSScriptRoot/..")
+$version=(Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
 $ico=[IO.File]::ReadAllBytes((Resolve-Path 'icons/icon.ico'))
 $entries=[BitConverter]::ToUInt16($ico,4)
 if($entries -ne 10){throw 'ICO 格式不正确'}
@@ -22,7 +23,7 @@ public static class IconVerify {
   }
 }
 "@
-foreach ($binary in Get-ChildItem dist/0.5.1/*.exe) {
+foreach ($binary in Get-ChildItem "dist/$version/*.exe") {
   $bytes=[IO.File]::ReadAllBytes($binary.FullName)
   $offset=[BitConverter]::ToInt32($bytes,60)
   $gui=[BitConverter]::ToUInt16($bytes,$offset+92)
@@ -30,6 +31,6 @@ foreach ($binary in Get-ChildItem dist/0.5.1/*.exe) {
   if($gui -ne 2 -or $matchesIcon -ne $entries -or $binary.VersionInfo.ProductName -ne '星团'){throw "程序资源核对失败 $($binary.Name) GUI=$gui ICO=$matchesIcon"}
   "$($binary.Name) | $($binary.Length) bytes | Windows GUI | ICO $matchesIcon / $entries"
 }
-$p=Start-Process -WindowStyle Hidden -FilePath (Resolve-Path 'dist/0.5.1/星团.exe') -ArgumentList '--smoke-test' -PassThru -Wait
+$p=Start-Process -WindowStyle Hidden -FilePath (Resolve-Path "dist/$version/星团.exe") -ArgumentList '--smoke-test' -PassThru -Wait
 if($p.ExitCode -ne 0){ throw "程序启动自检失败 $($p.ExitCode)" }
 '启动自检通过'
